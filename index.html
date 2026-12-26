@@ -304,6 +304,7 @@ Fondo Renta Global;Agus&amp;Joaco;Santander Joaco;2026-02-28;25010.55;0"></texta
       Los datos se guardan solo en este teléfono (localStorage), no se sincronizan con nadie más.
       <br><br>
       <button id="btnExport">Exportar respaldo (.json)</button> ·
+      <button id="btnExportMov">Exportar aportes y retiros (.csv)</button> ·
       <button id="btnImport">Importar respaldo</button> ·
       <button id="btnReset">Borrar todo</button>
       <input type="file" id="fileImport" accept="application/json" style="display:none;">
@@ -1500,6 +1501,29 @@ document.getElementById('btnExport').addEventListener('click', ()=>{
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url; a.download = 'respaldo-inversiones-'+todayStr()+'.json';
+  a.click(); URL.revokeObjectURL(url);
+});
+
+document.getElementById('btnExportMov').addEventListener('click', ()=>{
+  const n = x => (x===undefined||x===null||x==='') ? '' : String(Math.round(Number(x)*1e8)/1e8).replace('.',',');
+  const q = t => { t = String(t==null?'':t); return /[;"\n]/.test(t) ? '"'+t.replace(/"/g,'""')+'"' : t; };
+  const rows = [];
+  data.investments.forEach(inv=>{
+    const usd = inv.moneda==='USD';
+    inv.historial.forEach(h=>{
+      const fx = usd ? (h.fxRate || data.fxRate) : '';
+      if(h.tipo==='rescate'){
+        rows.push([h.fecha, inv.nombre, inv.aportante, inv.lugar, inv.moneda, 'rescate', n(h.montoRescatado), n(-h.cuotas), n(h.valorCuota), n(fx), h.nota||'', n(-h.monto), n(h.gananciaRealizada)]);
+      } else if((h.monto||0)>0 || (h.cuotas||0)>0){
+        rows.push([h.fecha, inv.nombre, inv.aportante, inv.lugar, inv.moneda, 'aporte', n(h.monto), n(h.cuotas), n(h.valorCuota), n(fx), h.nota||'', '', '']);
+      }
+    });
+  });
+  rows.sort((a,b)=> a[0]<b[0]?-1 : a[0]>b[0]?1 : 0);
+  const head = ['fecha','fondo','aportante','lugar','moneda','tipo','monto','cuotas','valor_cuota','tipo_cambio','nota','costo_retirado','ganancia_realizada'];
+  const csv = '\ufeff' + [head].concat(rows).map(r=>r.map(q).join(';')).join('\r\n') + '\r\n';
+  const url = URL.createObjectURL(new Blob([csv], {type:'text/csv;charset=utf-8'}));
+  const a = document.createElement('a'); a.href = url; a.download = 'aportes-y-retiros-'+todayStr()+'.csv';
   a.click(); URL.revokeObjectURL(url);
 });
 document.getElementById('btnImport').addEventListener('click', ()=> document.getElementById('fileImport').click());
